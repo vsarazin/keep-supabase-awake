@@ -1,0 +1,40 @@
+# ---------------------------------------------------------------------------
+# Garde le projet Supabase « éveillé ».
+# Les projets Supabase free-tier sont mis en pause après ~7 jours sans requête
+# (c'est ce qui provoquait les pannes « plus rien ne marche »). Ce workflow
+# envoie une petite requête à l'API REST chaque jour pour éviter ça.
+#
+# MISE EN PLACE (une seule fois) :
+#   1. Placez ce fichier dans votre dépôt GitHub, au chemin EXACT :
+#          .github/workflows/keep-supabase-awake.yml
+#   2. Commit + push.
+#   3. Onglet « Actions » du dépôt → vous verrez le job tourner (bouton
+#      « Run workflow » pour un test immédiat).
+#
+# La clé ci-dessous est la clé « anon » PUBLIQUE (déjà visible dans index.html),
+# donc aucun secret n'est exposé. Variante plus propre : créez un secret de
+# dépôt nommé SUPABASE_ANON_KEY et remplacez la valeur par
+#   ${{ secrets.SUPABASE_ANON_KEY }}
+# ---------------------------------------------------------------------------
+name: keep-supabase-awake
+
+on:
+  schedule:
+    - cron: '17 6 * * *'      # chaque jour vers 06h17 UTC
+  workflow_dispatch: {}         # + déclenchement manuel possible
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping de l'API Supabase
+        env:
+          SUPABASE_URL: 'https://izuxeqllnbgneucudcez.supabase.co'
+          SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml6dXhlcWxsbmJnbmV1Y3VkY2V6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE3NDUyNzQsImV4cCI6MjA5NzMyMTI3NH0.z1hsJ5fMoigbnjAvYD0iZorIOsUp8l71spbLsNbtZfI'
+        run: |
+          code=$(curl -sS -o /dev/null -w "%{http_code}" \
+            "${SUPABASE_URL}/rest/v1/trucks?select=id&limit=1" \
+            -H "apikey: ${SUPABASE_ANON_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_ANON_KEY}")
+          echo "Supabase a répondu : HTTP $code"
+          # Toute réponse (même 200 avec liste vide) compte comme activité.
